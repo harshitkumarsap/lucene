@@ -16,6 +16,8 @@
  */
 package org.apache.lucene.util;
 
+import org.apache.lucene.search.DocIdSetIterator;
+
 /** Immutable twin of FixedBitSet. */
 final class FixedBits implements Bits {
 
@@ -31,8 +33,17 @@ final class FixedBits implements Bits {
   }
 
   @Override
-  public void applyMask(FixedBitSet dest, int offset) {
-    bitSet.applyMask(dest, offset);
+  public void applyMask(FixedBitSet bitSet, int offset) {
+    // Note: Some scorers don't track maxDoc and may thus call this method with an offset that is
+    // beyond bitSet.length()
+    int length = Math.min(bitSet.length(), length() - offset);
+    if (length >= 0) {
+      FixedBitSet.andRange(this.bitSet, offset, bitSet, 0, length);
+    }
+    if (length < bitSet.length()
+        && bitSet.nextSetBit(Math.max(0, length)) != DocIdSetIterator.NO_MORE_DOCS) {
+      throw new IllegalArgumentException("Some bits are set beyond the end of live docs");
+    }
   }
 
   @Override
